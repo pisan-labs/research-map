@@ -1,11 +1,9 @@
 {
   "private": true,
   "name": "research-map-tests",
-  "description": "Node tools: search evaluation (transformers.js) and deploy CLIs (Netlify, Supabase).",
+  "description": "Node tools: search evaluation (transformers.js). The Netlify and Supabase CLIs come from Homebrew (brew install netlify-cli supabase).",
   "devDependencies": {
-    "@huggingface/transformers": "4.3.1",
-    "netlify-cli": "27.14.2",
-    "supabase": "2.122.0"
+    "@huggingface/transformers": "4.3.1"
   },
   "scripts": {
     "netlify": "netlify",

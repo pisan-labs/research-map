@@ -117,3 +117,5 @@
 2026-11-14 [decision] Per-record namesake check switched off by default (user); opt in with --record-check. Hand checks found 3 of 6 drops wrong, including Noah Smith (2 records restored on next openalex run).
 
 2026-11-14 [doc] HANDOVER.md replaced by HANDOFF.md (handoff format: status, decisions, rejected approaches, gotchas, open questions).
+
+2026-11-23 [code] Dropped the netlify-cli and supabase devDependencies; `npx netlify` now runs the global Homebrew CLI (or fetches it where there is none)
