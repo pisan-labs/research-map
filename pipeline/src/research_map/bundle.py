@@ -222,3 +222,38 @@ li span {{ display: block; color: var(--muted); font-size: 13px; }}
 </main></body></html>
 """
     (site_dir / "index.html").write_text(page, encoding="utf-8")
+    write_sitemap(site_dir)
+
+
+SITE_URL = "https://research-map.hintwise.org"
+
+
+def write_sitemap(site_dir: Path, site_url: str = SITE_URL) -> None:
+    """site/sitemap.xml (the index page and one URL per built map, dated by the map's as_of)
+    and site/robots.txt (allow all, name the sitemap). Netlify has no build step, so these
+    are written beside index.html and committed with it."""
+    from xml.sax.saxutils import escape
+
+    base = site_url.rstrip("/")
+    entries = [(f"{base}/", None)]
+    dates = []
+    for meta_path in sorted(site_dir.glob("*/meta.json")):
+        as_of = str(json.loads(meta_path.read_text()).get("as_of", ""))
+        day = as_of if re.fullmatch(r"\d{4}-\d{2}-\d{2}", as_of) else None
+        if day:
+            dates.append(day)
+        entries.append((f"{base}/{meta_path.parent.name}/", day))
+    if dates:
+        entries[0] = (entries[0][0], max(dates))
+    urls = "".join(
+        f"  <url><loc>{escape(loc)}</loc>" + (f"<lastmod>{day}</lastmod>" if day else "") + "</url>\n"
+        for loc, day in entries
+    )
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n"
+    )
+    (site_dir / "sitemap.xml").write_text(xml, encoding="utf-8")
+    (site_dir / "robots.txt").write_text(
+        f"User-agent: *\nAllow: /\n\nSitemap: {base}/sitemap.xml\n", encoding="utf-8"
+    )
