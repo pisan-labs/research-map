@@ -62,3 +62,26 @@ def test_label_overrides_follow_members(tmp_path):
     clusters, names = [0, 1, 1], {0: ["a"], 1: ["b"]}
     apply_label_overrides(f, ["ann", "bob", "cy"], {"area": (clusters, names)})
     assert names == {0: ["a"], 1: ["Robotics"]}
+
+
+def test_write_sitemap_lists_index_and_maps(tmp_path):
+    import json
+    import xml.etree.ElementTree as ET
+
+    from research_map.bundle import write_sitemap
+
+    for slug, as_of in [("uwb", "2026-11-14"), ("uwt", "2026-11-13"), ("odd", "soon")]:
+        (tmp_path / slug).mkdir()
+        (tmp_path / slug / "meta.json").write_text(json.dumps({"as_of": as_of}))
+    write_sitemap(tmp_path, "https://maps.example.org/")
+    ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+    root = ET.parse(tmp_path / "sitemap.xml").getroot()
+    got = {u.find("s:loc", ns).text: getattr(u.find("s:lastmod", ns), "text", None) for u in root}
+    assert got == {
+        "https://maps.example.org/": "2026-11-14",
+        "https://maps.example.org/odd/": None,
+        "https://maps.example.org/uwb/": "2026-11-14",
+        "https://maps.example.org/uwt/": "2026-11-13",
+    }
+    robots = (tmp_path / "robots.txt").read_text()
+    assert "Allow: /" in robots and "Sitemap: https://maps.example.org/sitemap.xml" in robots
