@@ -26,6 +26,12 @@ const n = await page.evaluate(() => window.__rm.P.length);
 if (n < 50) fail(`only ${n} people`);
 if (shots) await page.screenshot({ path: `${shots}/overview.png` });
 
+// Footer links back to the list of maps and to the About page.
+const footLinks = await page.$$eval("#foot a", (els) => els.map((a) => `${a.getAttribute("href")} ${a.textContent}`));
+for (const want of ["../index.html All maps", "../about.html About Research Map"]) {
+  if (!footLinks.includes(want)) fail(`footer has no link "${want}": ${footLinks.join(", ")}`);
+}
+
 // Find a person: Yusuf Pisan on the UW Bothell map, otherwise the first mapped person.
 const isUWB = file.includes("uwb-stem");
 const who = isUWB ? { name: "Pisan", id: "yusuf-pisan" }
@@ -86,6 +92,17 @@ const phone = await open({ viewport: { width: 390, height: 844 }, deviceScaleFac
 const overflow = await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 if (overflow) fail("horizontal scroll on phone width");
 if (shots) await phone.screenshot({ path: `${shots}/phone-dark.png`, fullPage: false });
+
+// The About page beside the maps opens from the footer link, with one h1 and no sideways scroll on a phone.
+const aboutFile = path.resolve(path.dirname(file), "..", "about.html");
+const about = await browser.newPage({ viewport: { width: 390, height: 844 } });
+about.on("pageerror", (e) => errors.push(e.message));
+await about.route(/^https?:/, (r) => r.abort());
+await about.goto("file://" + aboutFile);
+const h1s = await about.$$eval("h1", (els) => els.map((e) => e.textContent));
+if (h1s.length !== 1 || h1s[0] !== "About Research Map") fail(`about page h1: ${JSON.stringify(h1s)}`);
+if (await about.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) fail("about page scrolls sideways at 390 px");
+if (shots) await about.screenshot({ path: `${shots}/about-phone.png`, fullPage: true });
 
 if (errors.length) fail("console/page errors:\n  " + errors.join("\n  "));
 await browser.close();
