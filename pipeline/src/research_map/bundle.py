@@ -190,39 +190,156 @@ def write_html(data: dict, web_dir: Path, out: Path) -> int:
     return len(html.encode())
 
 
-def write_site_index(site_dir: Path) -> None:
-    """site/index.html: one row per built map, from each map's meta.json."""
+SITE_CSS = """
+:root { color-scheme: light; --bg: #f9f9f7; --ink: #0b0b0b; --muted: #6f6d68; --line: #e1e0d9; --accent: #1f6bc4; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --bg: #0d0d0d; --ink: #f0efec; --muted: #9d9b94; --line: #2c2c2a; --accent: #3987e5; } }
+:root[data-theme="dark"] { color-scheme: dark; --bg: #0d0d0d; --ink: #f0efec; --muted: #9d9b94; --line: #2c2c2a; --accent: #3987e5; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 32px 16px; overflow-wrap: anywhere; }
+h1 { font-size: 22px; margin: 0 0 4px; } p { color: var(--muted); margin: 0 0 20px; }
+ul.maps { list-style: none; padding: 0; margin: 0; } ul.maps li { border-top: 1px solid var(--line); padding: 12px 0; }
+a { color: var(--accent); font-weight: 600; text-decoration: none; } a:hover { text-decoration: underline; }
+ul.maps li span { display: block; color: var(--muted); font-size: 13px; }
+.intro p { color: var(--ink); margin: 0 0 12px; } .intro { margin: 0 0 24px; }
+h2 { font-size: 18px; margin: 28px 0 8px; } h3 { font-size: 15px; margin: 16px 0 4px; }
+.about p, .about li { color: var(--ink); } .about p { margin: 0 0 12px; } .about ul, .about ol { margin: 0 0 12px; padding-left: 22px; }
+.about ul.maps { padding-left: 0; } .about .muted { color: var(--muted); }
+nav.top { max-width: 720px; margin: 0 auto; padding: 16px 16px 0; }
+footer.site { max-width: 720px; margin: 0 auto; padding: 0 16px 32px; color: var(--muted); font-size: 13px; }
+"""
+
+APP_NAME = "Research Map"
+REPO_URL = "https://github.com/pisan-labs/research-map"
+
+
+def site_maps(site_dir: Path) -> list[tuple[str, dict]]:
+    """(slug, meta) for every built map under site_dir, in slug order."""
+    return [(m.parent.name, json.loads(m.read_text())) for m in sorted(site_dir.glob("*/meta.json"))]
+
+
+def _map_rows(maps: list[tuple[str, dict]]) -> str:
     import html as h
 
-    rows = []
-    for meta_path in sorted(site_dir.glob("*/meta.json")):
-        m = json.loads(meta_path.read_text())
-        rows.append(
-            f"<li><a href=\"{h.escape(meta_path.parent.name)}/index.html\">{h.escape(m['name'])}</a>"
-            f"<span>{h.escape(m['university'])} · {m['people']} faculty · {m['works']:,} publications · "
-            f"as of {h.escape(m['as_of'])}</span></li>"
-        )
-    page = f"""<!doctype html>
+    return "".join(
+        f"<li><a href=\"{h.escape(slug)}/index.html\">{h.escape(m['name'])}</a>"
+        f"<span>{h.escape(m['university'])} · {m['people']} faculty · {m['works']:,} publications · "
+        f"as of {h.escape(m['as_of'])}</span></li>"
+        for slug, m in maps
+    )
+
+
+def _map_count(maps: list[tuple[str, dict]]) -> str:
+    """"6 maps, with 88 to 297 faculty each". Not a total: one school's map can sit
+    beside a map of its whole campus, so the same people can be on two maps."""
+    people = [int(m["people"]) for _, m in maps]
+    if not people:
+        return "No maps yet"
+    if len(people) == 1:
+        return f"1 map, with {people[0]:,} faculty"
+    span = f"{min(people):,}" if min(people) == max(people) else f"{min(people):,} to {max(people):,}"
+    return f"{len(people)} maps, with {span} faculty each"
+
+
+def _page(title: str, body: str) -> str:
+    return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>University research maps</title>
-<style>
-:root {{ color-scheme: light; --bg: #f9f9f7; --ink: #0b0b0b; --muted: #6f6d68; --line: #e1e0d9; --accent: #2a78d6; }}
-@media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) {{ color-scheme: dark; --bg: #0d0d0d; --ink: #f0efec; --muted: #9d9b94; --line: #2c2c2a; --accent: #3987e5; }} }}
-:root[data-theme="dark"] {{ color-scheme: dark; --bg: #0d0d0d; --ink: #f0efec; --muted: #9d9b94; --line: #2c2c2a; --accent: #3987e5; }}
-body {{ margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }}
-main {{ max-width: 720px; margin: 0 auto; padding: 32px 16px; }}
-h1 {{ font-size: 22px; margin: 0 0 4px; }} p {{ color: var(--muted); margin: 0 0 20px; }}
-ul {{ list-style: none; padding: 0; margin: 0; }} li {{ border-top: 1px solid var(--line); padding: 12px 0; }}
-a {{ color: var(--accent); font-weight: 600; text-decoration: none; }} a:hover {{ text-decoration: underline; }}
-li span {{ display: block; color: var(--muted); font-size: 13px; }}
-</style></head><body><main>
-<h1>University research maps</h1>
-<p>Each map shows faculty as points; people who work on similar topics sit close together. Built from public directory pages and OpenAlex.</p>
-<ul>{"".join(rows)}</ul>
-</main></body></html>
+<title>{title}</title>
+<style>{SITE_CSS}</style></head><body>
+{body}
+</body></html>
 """
-    (site_dir / "index.html").write_text(page, encoding="utf-8")
+
+
+def write_site_index(site_dir: Path) -> None:
+    """site/index.html (a short introduction and one row per built map, from each map's
+    meta.json), site/about.html, site/sitemap.xml and site/robots.txt."""
+    maps = site_maps(site_dir)
+    count = _map_count(maps)
+    body = f"""<main>
+<h1>University research maps</h1>
+<section class="intro" aria-label="Introduction">
+<p>{APP_NAME} shows who works on what at a university. Each map places the full-time faculty of one school, college or campus as points, so that people with similar research sit close together, built from public directory pages and publications in OpenAlex.</p>
+<p>It is for students looking for an advisor, faculty looking for collaborators, and research offices. Below: {count}. Open one, search a name or topic, click a point to see that person's research and closest colleagues, or paste a project idea to find possible advisors. Free, with no sign-in.</p>
+<p><a href="about.html">About {APP_NAME}</a></p>
+</section>
+<ul class="maps">{_map_rows(maps)}</ul>
+</main>
+<footer class="site"><a href="about.html">About {APP_NAME}</a> · <a href="{REPO_URL}">Source code</a></footer>"""
+    (site_dir / "index.html").write_text(_page("University research maps", body), encoding="utf-8")
+    write_about_page(site_dir, maps)
     write_sitemap(site_dir)
+
+
+def write_about_page(site_dir: Path, maps: list[tuple[str, dict]] | None = None) -> None:
+    """site/about.html: what the maps are, who they are for, every map with its counts,
+    how to use one, what is stored, limits and where the code is."""
+    maps = site_maps(site_dir) if maps is None else maps
+    example = next((slug for slug, _ in maps if slug == "uwb-stem"), maps[0][0] if maps else "")
+    example_name = dict(maps).get(example, {}).get("name", "a map")
+    body = f"""<nav class="top" aria-label="Site"><a href="index.html">← All maps</a></nav>
+<main class="about">
+<h1>About {APP_NAME}</h1>
+<p>Interactive research maps of universities: each researcher is a point, and nearby points work on similar topics.</p>
+
+<h2>What it is</h2>
+<p>Each map covers one school, college or campus. Every point is a full-time faculty member. A person's place on the map comes from their publications since 2011 (titles and abstracts, recent work weighted more), the venues they publish in, their own description on the public directory and profile pages (research keywords, interests, bio, dissertation title) and the courses they teach. People whose research is described in similar words end up close together. Groups of nearby people form research areas, named by hand from their members' research.</p>
+<p>A map is not a ranking or an evaluation of anyone.</p>
+
+<h2>Who it is for</h2>
+<ul>
+<li><b>Students</b> looking for an advisor or a research project.</li>
+<li><b>Faculty</b> looking for collaborators, in their own department or across the school.</li>
+<li><b>Research offices</b> that want to see a school's research areas at a glance, or find people for a call for proposals.</li>
+</ul>
+
+<h2>What's inside</h2>
+<p>{_map_count(maps)}:</p>
+<ul class="maps">{_map_rows(maps)}</ul>
+<p>Each map has:</p>
+<ul>
+<li><b>The map</b>: one point per person, coloured and shaped by department. Drag and zoom with the mouse, a trackpad or the buttons; a legend shows the colours.</li>
+<li><b>Filters</b>: Department and Rank, and Colour by department, program or research area.</li>
+<li><b>Research areas</b>: the list of named areas with how many people are in each; click one to zoom to it.</li>
+<li><b>Search</b> by a name or a topic. Each result shows the records that matched: a paper title, the directory's research keywords, the profile's interests, the bio, or a listed research area.</li>
+<li><b>Find advisors for a project</b>: paste a project idea or a call for proposals and get the ten people whose publications and profile text match it best, with the evidence.</li>
+<li><b>Also search by meaning</b> (optional): downloads a 23 MB model once, so that search also finds related wording, not just the same words.</li>
+<li><b>A card for each person</b>: their research from the directory and profile, listed research areas, distinctive terms, publication topics from OpenAlex, up to ten closest people (shown only when closer than 90% of all pairs), co-authors on the same map, recent publications, bio, and links to the directory profile, ORCID and OpenAlex.</li>
+</ul>
+
+<h2>How to use it</h2>
+<ol>
+<li>Pick a map from the <a href="index.html">list of maps</a>.</li>
+<li>Look at the research areas in the side panel, or type a name or topic in the search box, for example <i>machine learning</i>.</li>
+<li>Click a point, or a search result, to open that person's card. Read the closest people and co-authors to see who else works nearby.</li>
+<li>To find people for an idea, paste it into <b>Find advisors for a project</b> and press <b>Find people</b>.</li>
+</ol>
+<h3>Worked example</h3>
+<p>Open <a href="{example}/index.html">{example_name}</a>. Under <b>Find advisors for a project</b>, paste <i>low-cost sensors to monitor stream water quality with machine learning</i> and press <b>Find people</b>. The panel lists possible advisors, each with up to three matching records (a paper title and year, or a line from the profile), and the map zooms to them. Click a name to read their card, then follow the link to their directory profile before contacting anyone.</p>
+
+<h2>Sign-in, privacy and what is stored</h2>
+<ul>
+<li>There is no sign-in and no account. Search and project matching run in your browser; what you type is not sent anywhere.</li>
+<li>Your browser remembers two settings on this device: light or dark theme, and whether search by meaning is on.</li>
+<li>Search by meaning, only when you turn it on, downloads its code from cdn.jsdelivr.net and the model from Hugging Face.</li>
+<li>The data on the maps is public: university directory and profile pages, and publications from <a href="https://openalex.org">OpenAlex</a>. E-mail addresses and phone numbers are removed before a map is published.</li>
+<li>Each map has an opt-out list. Corrections go to the university's directory page; the map is rebuilt from it.</li>
+</ul>
+
+<h2>Limits</h2>
+<ul>
+<li>Full-time faculty only (professor and lecturer titles); emeriti, adjunct and visiting faculty are left out.</li>
+<li>Each map is a snapshot, dated on the list above; it changes only when it is rebuilt.</li>
+<li>Publications are matched to people by name and institution. A person can be missed, or share a name with someone else; a few matches were checked and fixed by hand.</li>
+<li>People with few publications and little profile text are drawn as hollow points: their position is less certain. People with no research text and no matched publications are not on the map, but search still finds them.</li>
+<li>The larger maps are several megabytes and can be slow to open on a phone.</li>
+</ul>
+
+<h2>Where it came from</h2>
+<p>Inspired by the <a href="https://tanitim.gtu.edu.tr/arastirma-haritasi/?lang=en">GTU Research Map</a>, and built as a reusable tool for many universities. Placement uses a local open text model and UMAP; research areas are communities of nearest neighbours. Each map's side panel, under "How this map is made", gives the details and the directory pages it was built from.</p>
+<p>Source code (MIT licence): <a href="{REPO_URL}">pisan-labs/research-map on GitHub</a>.</p>
+</main>
+<footer class="site"><a href="index.html">All maps</a> · <a href="{REPO_URL}">Source code</a></footer>"""
+    (site_dir / "about.html").write_text(_page(f"About {APP_NAME}: university research maps", body), encoding="utf-8")
 
 
 SITE_URL = "https://research-map.hintwise.org"
@@ -235,7 +352,7 @@ def write_sitemap(site_dir: Path, site_url: str = SITE_URL) -> None:
     from xml.sax.saxutils import escape
 
     base = site_url.rstrip("/")
-    entries = [(f"{base}/", None)]
+    entries = [(f"{base}/", None), (f"{base}/about.html", None)]
     dates = []
     for meta_path in sorted(site_dir.glob("*/meta.json")):
         as_of = str(json.loads(meta_path.read_text()).get("as_of", ""))
@@ -245,6 +362,7 @@ def write_sitemap(site_dir: Path, site_url: str = SITE_URL) -> None:
         entries.append((f"{base}/{meta_path.parent.name}/", day))
     if dates:
         entries[0] = (entries[0][0], max(dates))
+        entries[1] = (entries[1][0], max(dates))
     urls = "".join(
         f"  <url><loc>{escape(loc)}</loc>" + (f"<lastmod>{day}</lastmod>" if day else "") + "</url>\n"
         for loc, day in entries
