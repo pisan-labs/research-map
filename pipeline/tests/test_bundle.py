@@ -165,3 +165,36 @@ def test_map_count_wording():
     assert _map_count([]) == "No maps yet"
     assert _map_count([meta(5), meta(5)]) == "2 maps, with 5 faculty each"
     assert _map_count([meta(1200), meta(30)]) == "2 maps, with 30 to 1,200 faculty each"
+
+
+def _contrast(a: str, b: str) -> float:
+    def lum(h: str) -> float:
+        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_site_colours_meet_aa_contrast_in_both_themes():
+    import re
+
+    from research_map.bundle import SITE_CSS
+
+    themes = [dict(re.findall(r"--(\w+): (#[0-9a-f]{6})", block)) for block in SITE_CSS.strip().splitlines()[:3]]
+    assert len(themes) == 3 and all({"bg", "ink", "muted", "accent"} <= set(t) for t in themes)
+    for t in themes:  # links, body text and muted text on the page background
+        for fg in ("accent", "ink", "muted"):
+            assert _contrast(t[fg], t["bg"]) >= 4.5, (fg, t[fg], t["bg"])
+
+
+def test_wording_matches_what_the_maps_hold(tmp_path):
+    from research_map.bundle import write_site_index
+
+    _two_maps(tmp_path)
+    write_site_index(tmp_path)
+    index, about = (tmp_path / "index.html").read_text(), (tmp_path / "about.html").read_text()
+    assert "one school, college or campus" in index and "one school's" not in index
+    assert "Each map covers one school, college or campus." in about
+    assert "up to ten closest people (shown only when closer than 90% of all pairs)" in about
+    assert "the ten closest people" not in about

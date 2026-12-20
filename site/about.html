@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>About Research Map: university research maps</title>
 <style>
-:root { color-scheme: light; --bg: #f9f9f7; --ink: #0b0b0b; --muted: #6f6d68; --line: #e1e0d9; --accent: #2a78d6; }
+:root { color-scheme: light; --bg: #f9f9f7; --ink: #0b0b0b; --muted: #6f6d68; --line: #e1e0d9; --accent: #1f6bc4; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --bg: #0d0d0d; --ink: #f0efec; --muted: #9d9b94; --line: #2c2c2a; --accent: #3987e5; } }
 :root[data-theme="dark"] { color-scheme: dark; --bg: #0d0d0d; --ink: #f0efec; --muted: #9d9b94; --line: #2c2c2a; --accent: #3987e5; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
@@ -24,7 +24,7 @@ footer.site { max-width: 720px; margin: 0 auto; padding: 0 16px 32px; color: var
 <p>Interactive research maps of universities: each researcher is a point, and nearby points work on similar topics.</p>
 
 <h2>What it is</h2>
-<p>Each map covers one school or college. Every point is a full-time faculty member. A person's place on the map comes from their publications since 2011 (titles and abstracts, recent work weighted more), the venues they publish in, their own description on the public directory and profile pages (research keywords, interests, bio, dissertation title) and the courses they teach. People whose research is described in similar words end up close together. Groups of nearby people form research areas, named by hand from their members' research.</p>
+<p>Each map covers one school, college or campus. Every point is a full-time faculty member. A person's place on the map comes from their publications since 2011 (titles and abstracts, recent work weighted more), the venues they publish in, their own description on the public directory and profile pages (research keywords, interests, bio, dissertation title) and the courses they teach. People whose research is described in similar words end up close together. Groups of nearby people form research areas, named by hand from their members' research.</p>
 <p>A map is not a ranking or an evaluation of anyone.</p>
 
 <h2>Who it is for</h2>
@@ -45,7 +45,7 @@ footer.site { max-width: 720px; margin: 0 auto; padding: 0 16px 32px; color: var
 <li><b>Search</b> by a name or a topic. Each result shows the records that matched: a paper title, the directory's research keywords, the profile's interests, the bio, or a listed research area.</li>
 <li><b>Find advisors for a project</b>: paste a project idea or a call for proposals and get the ten people whose publications and profile text match it best, with the evidence.</li>
 <li><b>Also search by meaning</b> (optional): downloads a 23 MB model once, so that search also finds related wording, not just the same words.</li>
-<li><b>A card for each person</b>: their research from the directory and profile, listed research areas, distinctive terms, publication topics from OpenAlex, the ten closest people, co-authors on the same map, recent publications, bio, and links to the directory profile, ORCID and OpenAlex.</li>
+<li><b>A card for each person</b>: their research from the directory and profile, listed research areas, distinctive terms, publication topics from OpenAlex, up to ten closest people (shown only when closer than 90% of all pairs), co-authors on the same map, recent publications, bio, and links to the directory profile, ORCID and OpenAlex.</li>
 </ul>
 
 <h2>How to use it</h2>
