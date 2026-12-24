@@ -153,3 +153,5 @@
 2026-12-24 [code] Selecting also closes in: a map click multiplies the scale by 1.6 up to 3.2 (where every name is drawn), never zooming out from a closer view you chose. Owner: "zoom in a bit".
 
 2026-12-24 [code] A selection now dims the rest of the map: the person and their ten links stay at alpha 1, other people drop to 0.3, filtered-out ones stay 0.16; their names are placed first.
+
+2026-12-24 [code] Every page declares an inline SVG icon (bundle.SITE_ICON, data URI, three scattered points in the slot colours): browsers no longer ask for /favicon.ico and 404. Owner: "fix it".

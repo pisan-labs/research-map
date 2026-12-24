@@ -27,6 +27,21 @@ const n = await page.evaluate(() => window.__rm.P.length);
 if (n < 50) fail(`only ${n} people`);
 if (shots) await page.screenshot({ path: `${shots}/overview.png` });
 
+// The page declares its own icon, inline: without one the browser asks the
+// server for /favicon.ico and gets a 404, and an external file would break a
+// page opened from file://. Checked by decoding it, not just by its presence.
+const icon = await page.evaluate(async () => {
+  const el = document.querySelector('link[rel~="icon"]');
+  if (!el) return { ok: false, why: "no <link rel=icon>" };
+  const href = el.getAttribute("href") || "";
+  if (!href.startsWith("data:")) return { ok: false, why: "icon is not inline: " + href.slice(0, 60) };
+  const img = new Image();
+  const loaded = await new Promise((r) => { img.onload = () => r(true); img.onerror = () => r(false); img.src = href; });
+  return { ok: loaded, why: loaded ? `${img.width}x${img.height} data URI` : "data URI does not decode" };
+});
+console.log("icon:", icon.why);
+if (!icon.ok) fail("page icon: " + icon.why);
+
 // Footer links back to the list of maps and to the About page.
 const footLinks = await page.$$eval("#foot a", (els) => els.map((a) => `${a.getAttribute("href")} ${a.textContent}`));
 for (const want of ["../index.html All maps", "../about.html About Research Map"]) {
@@ -158,6 +173,7 @@ const about = await browser.newPage({ viewport: { width: 390, height: 844 } });
 about.on("pageerror", (e) => errors.push(e.message));
 await about.route(/^https?:/, (r) => r.abort());
 await about.goto("file://" + aboutFile);
+if (!(await about.$('link[rel~="icon"][href^="data:"]'))) fail("about page declares no inline icon");
 const h1s = await about.$$eval("h1", (els) => els.map((e) => e.textContent));
 if (h1s.length !== 1 || h1s[0] !== "About Research Map") fail(`about page h1: ${JSON.stringify(h1s)}`);
 if (await about.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) fail("about page scrolls sideways at 390 px");

@@ -210,3 +210,30 @@ def test_built_pages_embed_the_current_map_js():
     assert pages, "no built maps under site/"
     stale = [p.name for p in pages if js not in p.read_text(encoding="utf-8")]
     assert not stale, f"these built maps hold an older web/map.js: {stale}"
+
+
+def test_every_page_declares_an_inline_icon():
+    """Without a <link rel=icon> the browser asks the server for /favicon.ico and 404s.
+    The icon is a data URI so a map page opened from file:// stays self-contained."""
+    from pathlib import Path
+
+    from research_map.bundle import SITE_ICON, _page
+
+    assert SITE_ICON.startswith('<link rel="icon" href="data:image/svg+xml,')
+    assert "#" not in SITE_ICON and " " not in SITE_ICON.split('href="', 1)[1]  # URL-encoded
+    assert 'rel="icon"' in _page("T", "<main></main>")
+    # The map template carries the placeholder, so a rebuild keeps the icon too.
+    template = (Path(__file__).resolve().parents[2] / "web" / "template.html").read_text(encoding="utf-8")
+    assert "__ICON__" in template
+
+
+def test_built_pages_all_declare_the_icon():
+    from pathlib import Path
+
+    from research_map.bundle import SITE_ICON
+
+    site = Path(__file__).resolve().parents[2] / "site"
+    pages = sorted(site.glob("*/index.html")) + [site / "index.html", site / "about.html"]
+    missing = [p.name if p.parent == site else p.parent.name
+               for p in pages if SITE_ICON not in p.read_text(encoding="utf-8")]
+    assert not missing, f"no icon on: {missing}"

@@ -6,6 +6,7 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
+from urllib.parse import quote
 
 import numpy as np
 
@@ -183,12 +184,27 @@ def write_html(data: dict, web_dir: Path, out: Path) -> int:
         .replace("/*__D3__*/", d3)
         .replace("/*__DATA__*/", blob)
         .replace("/*__JS__*/", js)
+        .replace("__ICON__", SITE_ICON)
         .replace("__TITLE__", data["meta"]["name"] + " research map")
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
     return len(html.encode())
 
+
+# Three points of different sizes in the map's own slot colours, placed off any
+# grid so they read as a scatter (four evenly spaced dots in blue, red, yellow
+# and green would sit too close to Google's mark). Inlined as a data URI on
+# every page, so each one stays self-contained and no browser falls back to
+# asking the server for /favicon.ico.
+_ICON_SVG = (
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>"
+    "<circle cx='11' cy='20' r='7' fill='#2a78d6'/>"
+    "<circle cx='22' cy='11' r='5' fill='#eb6834'/>"
+    "<circle cx='25' cy='24' r='3.5' fill='#1baf7a'/>"
+    "</svg>"
+)
+SITE_ICON = '<link rel="icon" href="data:image/svg+xml,' + quote(_ICON_SVG, safe="/=':") + '">'
 
 SITE_CSS = """
 :root { color-scheme: light; --bg: #f9f9f7; --ink: #0b0b0b; --muted: #6f6d68; --line: #e1e0d9; --accent: #1f6bc4; }
@@ -243,6 +259,7 @@ def _map_count(maps: list[tuple[str, dict]]) -> str:
 def _page(title: str, body: str) -> str:
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+{SITE_ICON}
 <title>{title}</title>
 <style>{SITE_CSS}</style></head><body>
 {body}
