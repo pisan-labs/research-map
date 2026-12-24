@@ -21,7 +21,8 @@ async function open(opts) {
   return page;
 }
 
-const page = await open({ viewport: { width: 1360, height: 860 }, deviceScaleFactor: 2 });
+// reducedMotion is pinned: the map holds still instead of panning when it is set.
+const page = await open({ viewport: { width: 1360, height: 860 }, deviceScaleFactor: 2, reducedMotion: "no-preference" });
 const n = await page.evaluate(() => window.__rm.P.length);
 if (n < 50) fail(`only ${n} people`);
 if (shots) await page.screenshot({ path: `${shots}/overview.png` });
@@ -49,6 +50,30 @@ if (near.length < 3) fail(`expected neighbours, got ${near.length}`);
 console.log(`${who.name}'s neighbours:`, near.join(", "));
 if (!page.url().includes(`#p=${who.id}`)) fail("URL hash not set: " + page.url());
 if (shots) await page.screenshot({ path: `${shots}/person.png` });
+
+// Selecting a person brings them to the middle of the map, by panning there
+// rather than jumping. Zoomed in first, so they start well off centre.
+await page.click("#zreset");
+await page.waitForTimeout(450);
+await page.click("#zin"); await page.waitForTimeout(300); await page.click("#zin");
+await page.waitForTimeout(450);
+const pan = await page.evaluate(async (id) => {
+  const rm = window.__rm, box = document.getElementById("map").getBoundingClientRect();
+  const i = rm.P.findIndex((p) => p.id === id);
+  const off = () => { const s = rm.screenOf(i); return Math.hypot(s.x - box.width / 2, s.y - box.height / 2); };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  rm.select(i); // as a click on the map does: pan only, scale kept
+  const start = off();
+  await wait(80);
+  const early = off();
+  await wait(2000);
+  return { start, early, end: off() };
+}, who.id);
+console.log(`pan to centre: ${pan.start.toFixed(0)} px away, ${pan.early.toFixed(0)} px after 80 ms, ${pan.end.toFixed(1)} px at rest`);
+if (pan.end > 6) fail(`selected person settles ${pan.end.toFixed(0)} px from the centre of the map`);
+if (pan.start > 100 && pan.early < 0.2 * pan.start) fail("the view jumped to the person instead of panning");
+await page.click("#zreset");
+await page.waitForTimeout(450);
 
 // Keyword search (department checks only where the expected departments exist).
 const KEYWORD_CHECKS = isUWB ? [["machine learning", "Computing & Software Systems"], ["ecology", "Biological Sciences"]] : [];

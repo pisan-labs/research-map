@@ -173,14 +173,49 @@
   $("zout").onclick = () => d3.select(canvas).transition().duration(250).call(zoom.scaleBy, 1 / 1.6);
   $("zreset").onclick = () => d3.select(canvas).transition().duration(350).call(zoom.transform, d3.zoomIdentity);
 
+  // World coordinates: the fixed layout that the zoom transform is applied to.
+  const wx = (p) => base.ox + base.s * p.x;
+  const wy = (p) => base.oy + base.s * p.y;
+
   function zoomTo(points, maxK = 4) {
     if (!points.length) return;
-    const xs = d3.extent(points, (p) => base.ox + base.s * p.x), ys = d3.extent(points, (p) => base.oy + base.s * p.y);
+    const xs = d3.extent(points, wx), ys = d3.extent(points, wy);
     const w = Math.max(xs[1] - xs[0], 40), h = Math.max(ys[1] - ys[0], 40);
     const panelSafe = W > 500 ? 0.7 : 0.8;
     const k = Math.min(maxK, panelSafe * Math.min(W / w, H / h));
     const cx = (xs[0] + xs[1]) / 2, cy = (ys[0] + ys[1]) / 2;
     d3.select(canvas).transition().duration(450).call(zoom.transform, d3.zoomIdentity.translate(W / 2 - k * cx, H / 2 - k * cy).scale(k));
+  }
+
+  // ---- bringing the selected person to the middle of the map
+  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
+  // Slide the map until `p` sits at the centre of the canvas. With `around`,
+  // the scale is also set so those people stay in view around them; without it
+  // the current scale is kept, so a click on a point only pans.
+  //
+  // The map is a flat plane (a UMAP projection), so there is no sphere to turn:
+  // the move is a translation of the zoom transform. d3's zoom transitions
+  // interpolate along d3.interpolateZoom's path (Van Wijk's smooth zoom), which
+  // holds the apparent speed steady and, when the scale changes too, pulls back
+  // and zooms in again instead of sliding across. The same curve gives the
+  // duration, so a nudge is quick and a trip across the map takes its time.
+  function centerOn(p, around = null, maxK = 4) {
+    const cx = wx(p), cy = wy(p);
+    const [kMin, kMax] = zoom.scaleExtent();
+    let k = T.k;
+    if (around && around.length) {
+      const dx = Math.max(40, ...around.map((q) => Math.abs(wx(q) - cx)));
+      const dy = Math.max(40, ...around.map((q) => Math.abs(wy(q) - cy)));
+      k = Math.min(maxK, kMax, Math.max(kMin, 0.8 * Math.min(W / (2 * dx), H / (2 * dy))));
+    }
+    const to = d3.zoomIdentity.translate(W / 2 - k * cx, H / 2 - k * cy).scale(k);
+    const mid = [W / 2, H / 2], span = Math.max(W, H);
+    const path = d3.interpolateZoom(T.invert(mid).concat(span / T.k), to.invert(mid).concat(span / to.k));
+    if (path.duration < 6) return; // already there, within a few pixels
+    state.hover = null; hideTip();
+    d3.select(canvas).transition()
+      .duration(REDUCED.matches ? 0 : Math.min(1500, Math.max(300, path.duration)))
+      .call(zoom.transform, to);
   }
 
   // ------------------------------------------------------------ drawing
@@ -442,13 +477,16 @@
     else renderOverview();
   }
 
-  function select(i, pan = false) {
+  // `fromList` marks a choice made off the map (search, a neighbour, a link):
+  // the person may be anywhere at any scale, so the scale is set to take in
+  // their nearest people as well. A click on the map keeps the scale.
+  function select(i, fromList = false) {
     state.sel = i;
     try { history.replaceState(null, "", i === null ? location.pathname + location.search : "#p=" + encodeURIComponent(P[i].id)); } catch (_) { /* file:// in some browsers */ }
     renderPanel(); draw();
-    if (i !== null && pan && !P[i].off) {
+    if (i !== null && !P[i].off) {
       const p = P[i];
-      zoomTo([p, ...p.near.slice(0, 5).map((n) => P[n.i])], 4);
+      centerOn(p, fromList ? [p, ...p.near.slice(0, 5).map((n) => P[n.i])] : null, 4);
     }
   }
 
@@ -555,5 +593,9 @@
   let semPref = null;
   try { semPref = localStorage.getItem("rm-semantic"); } catch (_) { /* storage blocked */ }
   if (semPref === "on" && sem.state === "off" && navigator.onLine !== false) loadSemantic();
-  window.__rm = { state, P, select, runProject, loadSemantic, sem, search: (q) => { $("q").value = q; $("q").dispatchEvent(new Event("input")); } };
+  window.__rm = {
+    state, P, select, runProject, loadSemantic, sem,
+    screenOf: (i) => ({ x: sx(P[i].x), y: sy(P[i].y) }),
+    search: (q) => { $("q").value = q; $("q").dispatchEvent(new Event("input")); },
+  };
 })();

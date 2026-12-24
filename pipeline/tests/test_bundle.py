@@ -198,3 +198,15 @@ def test_wording_matches_what_the_maps_hold(tmp_path):
     assert "Each map covers one school, college or campus." in about
     assert "up to ten closest people (shown only when closer than 90% of all pairs)" in about
     assert "the ten closest people" not in about
+
+
+def test_built_pages_embed_the_current_map_js():
+    """Front-end changes ship by patching site/*/index.html: a rebuild needs the data cache."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    js = (root / "web" / "map.js").read_text(encoding="utf-8")
+    pages = sorted((root / "site").glob("*/index.html"))
+    assert pages, "no built maps under site/"
+    stale = [p.name for p in pages if js not in p.read_text(encoding="utf-8")]
+    assert not stale, f"these built maps hold an older web/map.js: {stale}"

@@ -137,3 +137,9 @@
 2026-12-20 [code] Review round 1: light-theme link colour #1f6bc4 (4.5:1 or better on the page background; it was 4.18:1); "one school, college or campus" (two maps are whole campuses) and "up to ten closest people" on the index and About page; tests for both.
 
 2026-11-23 [code] Dropped the netlify-cli and supabase devDependencies; `npx netlify` now runs the global Homebrew CLI (or fetches it where there is none)
+
+2026-12-24 [code] Selecting a person pans the map until they sit in its centre: a click keeps the scale, a choice off the map (search, neighbour, link) also fits their nearest people.
+
+2026-12-24 [code] The pan follows d3.interpolateZoom (Van Wijk), so speed looks steady and a scale change arcs out and back; 300-1500 ms by distance, and no motion under prefers-reduced-motion.
+
+2026-12-24 [code] test_built_pages_embed_the_current_map_js guards the six site pages, which are patched in place with web/map.js because a rebuild needs the data cache.
