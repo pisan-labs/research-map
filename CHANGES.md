@@ -143,3 +143,9 @@
 2026-12-24 [code] The pan follows d3.interpolateZoom (Van Wijk), so speed looks steady and a scale change arcs out and back; 300-1500 ms by distance, and no motion under prefers-reduced-motion.
 
 2026-12-24 [code] test_built_pages_embed_the_current_map_js guards the six site pages, which are patched in place with web/map.js because a rebuild needs the data cache.
+
+2026-12-24 [code] Deployed to Netlify prod (uw-research-maps, 6b2d8f72) from the Mac: the six patched map pages. Verified live, centring settles at 0.0 px on uwb-stem, uw-coe, ucsb-coe.
+
+2026-12-24 [note] Playwright now a devDependency, so smoke.mjs runs on the Mac (browser build still needs `npx playwright install chromium`; this run drove the installed Chrome instead).
+
+2026-12-24 [note] Live pages 404 on /favicon.ico: the template declares no icon. Pre-existing and cosmetic; smoke.mjs blocks network and runs from file://, so it never saw it.
