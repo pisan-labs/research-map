@@ -52,7 +52,7 @@ if (!page.url().includes(`#p=${who.id}`)) fail("URL hash not set: " + page.url()
 if (shots) await page.screenshot({ path: `${shots}/person.png` });
 
 // Selecting a person brings them to the middle of the map, by panning there
-// rather than jumping. Zoomed in first, so they start well off centre.
+// rather than jumping, and closes in a step. Reset first, so they start off centre.
 await page.click("#zreset");
 await page.waitForTimeout(450);
 await page.click("#zin"); await page.waitForTimeout(300); await page.click("#zin");
@@ -62,16 +62,50 @@ const pan = await page.evaluate(async (id) => {
   const i = rm.P.findIndex((p) => p.id === id);
   const off = () => { const s = rm.screenOf(i); return Math.hypot(s.x - box.width / 2, s.y - box.height / 2); };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  rm.select(i); // as a click on the map does: pan only, scale kept
+  const k0 = rm.scale();
+  rm.select(i); // as a click on the map does
   const start = off();
   await wait(80);
   const early = off();
   await wait(2000);
-  return { start, early, end: off() };
+  const k1 = rm.scale();
+  // A second click, once the reading scale is reached, must not keep zooming.
+  rm.select(i);
+  await wait(2000);
+  return { start, early, end: off(), k0, k1, k2: rm.scale() };
 }, who.id);
-console.log(`pan to centre: ${pan.start.toFixed(0)} px away, ${pan.early.toFixed(0)} px after 80 ms, ${pan.end.toFixed(1)} px at rest`);
+console.log(`pan to centre: ${pan.start.toFixed(0)} px away, ${pan.early.toFixed(0)} px after 80 ms, ` +
+  `${pan.end.toFixed(1)} px at rest; scale ${pan.k0.toFixed(2)} -> ${pan.k1.toFixed(2)} -> ${pan.k2.toFixed(2)}`);
 if (pan.end > 6) fail(`selected person settles ${pan.end.toFixed(0)} px from the centre of the map`);
 if (pan.start > 100 && pan.early < 0.2 * pan.start) fail("the view jumped to the person instead of panning");
+if (pan.k1 <= pan.k0) fail(`selecting a person did not zoom in: ${pan.k0} -> ${pan.k1}`);
+if (pan.k1 > 3.3) fail(`selecting a person zoomed past the reading scale: ${pan.k1}`);
+if (pan.k2 > pan.k1 + 0.01) fail(`a repeat selection kept zooming: ${pan.k1} -> ${pan.k2}`);
+
+// The selected person and the people they link to are drawn brighter than the rest.
+// The search box is cleared first: a live search dims non-matches on its own.
+await page.fill("#q", "");
+await page.waitForTimeout(300);
+const lit = await page.evaluate((id) => {
+  const rm = window.__rm;
+  const i = rm.P.findIndex((p) => p.id === id);
+  rm.select(i);
+  const near = rm.P[i].near.map((n) => n.i);
+  const others = rm.P.filter((p) => !p.off && p.i !== i && !near.includes(p.i)).map((p) => p.i);
+  const at = (j) => rm.alphaOf(j);
+  return {
+    sel: at(i),
+    near: near.map(at),
+    others: others.map(at),
+    deselected: (rm.select(null), [i, ...near, ...others].map(at)),
+  };
+}, who.id);
+const brightest = Math.max(...lit.others);
+console.log(`brightness: selected ${lit.sel}, connections ${[...new Set(lit.near)].join("/")}, rest ${[...new Set(lit.others)].join("/")}`);
+if (lit.sel !== 1) fail(`selected person drawn at ${lit.sel}, not full strength`);
+if (lit.near.some((a) => a !== 1)) fail(`a connection is dimmed: ${lit.near.join(", ")}`);
+if (brightest >= 1) fail("unrelated people are as bright as the selection");
+if (lit.deselected.some((a) => a !== 1)) fail(`deselecting left people dimmed: ${[...new Set(lit.deselected)].join(", ")}`);
 await page.click("#zreset");
 await page.waitForTimeout(450);
 

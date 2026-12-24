@@ -149,3 +149,7 @@
 2026-12-24 [note] Playwright now a devDependency, so smoke.mjs runs on the Mac (browser build still needs `npx playwright install chromium`; this run drove the installed Chrome instead).
 
 2026-12-24 [note] Live pages 404 on /favicon.ico: the template declares no icon. Pre-existing and cosmetic; smoke.mjs blocks network and runs from file://, so it never saw it.
+
+2026-12-24 [code] Selecting also closes in: a map click multiplies the scale by 1.6 up to 3.2 (where every name is drawn), never zooming out from a closer view you chose. Owner: "zoom in a bit".
+
+2026-12-24 [code] A selection now dims the rest of the map: the person and their ten links stay at alpha 1, other people drop to 0.3, filtered-out ones stay 0.16; their names are placed first.

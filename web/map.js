@@ -141,6 +141,25 @@
     if (result && !result.set.has(p.i)) return false;
     return true;
   }
+  const selected = () => (state.sel !== null && !P[state.sel].off ? P[state.sel] : null);
+
+  // The selection and the people it links to, cached while the selection holds.
+  let linkedFor = -2, linkedIdx = new Set();
+  function linkedSet() {
+    if (linkedFor !== state.sel) {
+      linkedFor = state.sel;
+      const s = selected();
+      linkedIdx = new Set(s ? [s.i, ...s.near.map((n) => n.i)] : []);
+    }
+    return linkedIdx;
+  }
+  // How strongly a person is drawn. With someone selected, they and the people
+  // they link to keep full strength and the rest of the map falls back, so the
+  // neighbourhood reads first; filtered-out people stay fainter still.
+  function alphaOf(p) {
+    if (!isActive(p)) return 0.16;
+    return !selected() || linkedSet().has(p.i) ? 1 : 0.3;
+  }
 
   // ------------------------------------------------------------ canvas & zoom
   const canvas = $("map");
@@ -189,9 +208,13 @@
 
   // ---- bringing the selected person to the middle of the map
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
+  // A click on the map draws you in by one step of the zoom buttons, but no
+  // further than the scale at which every name is drawn (see drawLabels): so
+  // clicking around the map closes in a little each time and then settles,
+  // and it never zooms out from a closer view you had chosen yourself.
+  const SELECT_STEP = 1.6, SELECT_K = 3.2;
   // Slide the map until `p` sits at the centre of the canvas. With `around`,
-  // the scale is also set so those people stay in view around them; without it
-  // the current scale is kept, so a click on a point only pans.
+  // the scale instead takes in those people around them.
   //
   // The map is a flat plane (a UMAP projection), so there is no sphere to turn:
   // the move is a translation of the zoom transform. d3's zoom transitions
@@ -202,7 +225,7 @@
   function centerOn(p, around = null, maxK = 4) {
     const cx = wx(p), cy = wy(p);
     const [kMin, kMax] = zoom.scaleExtent();
-    let k = T.k;
+    let k = Math.min(kMax, Math.max(T.k, Math.min(T.k * SELECT_STEP, SELECT_K)));
     if (around && around.length) {
       const dx = Math.max(40, ...around.map((q) => Math.abs(wx(q) - cx)));
       const dy = Math.max(40, ...around.map((q) => Math.abs(wy(q) - cy)));
@@ -233,7 +256,7 @@
     ctx.clearRect(0, 0, W, H);
     const k = T.k;
     const r = R * Math.min(1.6, Math.max(1, Math.sqrt(k) * 0.85));
-    const sel = state.sel !== null && !P[state.sel].off ? P[state.sel] : null;
+    const sel = selected();
 
     // Links from the selected person to their nearest people.
     if (sel) {
@@ -247,13 +270,12 @@
       ctx.globalAlpha = 1;
     }
 
-    const nearSet = new Set(sel ? sel.near.map((n) => n.i) : []);
-    const order = [...M].sort((a, b) => (isActive(a) - isActive(b)) || (nearSet.has(a.i) - nearSet.has(b.i)));
+    // Faintest first, so the bright neighbourhood is drawn over the rest.
+    const order = [...M].sort((a, b) => alphaOf(a) - alphaOf(b));
     for (const p of order) {
       const x = sx(p.x), y = sy(p.y);
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
-      const active = isActive(p);
-      ctx.globalAlpha = active ? 1 : 0.16;
+      ctx.globalAlpha = alphaOf(p);
       const col = colorOf(p);
       marker(x, y, r, shapeOf(p));
       if (p.sparse) {
@@ -299,6 +321,14 @@
       if (idx === null || P[idx].off) continue;
       const p = P[idx];
       label(p.name, sx(p.x) + r + 7, sy(p.y), "600 13px system-ui, sans-serif", palette.ink, "left");
+    }
+    // Then the people linked to the selection, since they are the ones left
+    // bright: a faded name must not take the space from one of theirs.
+    if (state.sel !== null && !P[state.sel].off) {
+      for (const n of P[state.sel].near) {
+        const q = P[n.i];
+        if (!q.off) label(q.name, sx(q.x) + r + 5, sy(q.y), "550 12px system-ui, sans-serif", palette.ink2, "left");
+      }
     }
 
     if (k < 1.7) {
@@ -479,7 +509,7 @@
 
   // `fromList` marks a choice made off the map (search, a neighbour, a link):
   // the person may be anywhere at any scale, so the scale is set to take in
-  // their nearest people as well. A click on the map keeps the scale.
+  // their nearest people as well. A click on the map closes in by one step.
   function select(i, fromList = false) {
     state.sel = i;
     try { history.replaceState(null, "", i === null ? location.pathname + location.search : "#p=" + encodeURIComponent(P[i].id)); } catch (_) { /* file:// in some browsers */ }
@@ -596,6 +626,8 @@
   window.__rm = {
     state, P, select, runProject, loadSemantic, sem,
     screenOf: (i) => ({ x: sx(P[i].x), y: sy(P[i].y) }),
+    scale: () => T.k,
+    alphaOf: (i) => alphaOf(P[i]),
     search: (q) => { $("q").value = q; $("q").dispatchEvent(new Event("input")); },
   };
 })();
