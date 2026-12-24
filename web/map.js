@@ -537,7 +537,7 @@
   // ------------------------------------------------------------ start
   $("title").textContent = META.name + " research map";
   $("subtitle").textContent = `${M.length} faculty · built ${META.as_of} from public directory pages and OpenAlex`;
-  $("foot").innerHTML = `Data: public ${esc(META.university)} directory and profile pages, and publications from <a href="https://openalex.org">OpenAlex</a>, as of ${esc(META.as_of)}. Not a ranking or evaluation of anyone. Model: ${esc(META.model)}.`;
+  $("foot").innerHTML = `Data: public ${esc(META.university)} directory and profile pages, and publications from <a href="https://openalex.org">OpenAlex</a>, as of ${esc(META.as_of)}. Not a ranking or evaluation of anyone. Model: ${esc(META.model)}. <a href="../index.html">All maps</a> · <a href="../about.html">About Research Map</a>`;
 
   let saved = null;
   try { saved = localStorage.getItem("rm-theme"); } catch (_) { /* storage blocked */ }

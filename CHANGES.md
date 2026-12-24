@@ -118,4 +118,22 @@
 
 2026-11-14 [doc] HANDOVER.md replaced by HANDOFF.md (handoff format: status, decisions, rejected approaches, gotchas, open questions).
 
+2026-11-14 [note] Page size measured: pubs 54% and their vectors 34% of page data; page_pubs 30 would cut uw-coe 4.75->3.2 MB raw (2.0->1.3 gzip). Recall not measured; awaiting user choice.
+
+2026-11-14 [decision] User: page_pubs 30 for uw-coe, nu-mccormick, ucsb-coe (config set; rebuild, load and deploy on the Mac pending; recall not measured).
+
+2026-11-14 [plan] User: Netlify deploys cost credits. Single batched deploy planned (HANDOFF section 4): uw-coe openalex rerun, rebuild three maps at page_pubs 30, load, one deploy.
+
+2026-11-14 [code] Page size done: page_pubs 30 on uw-coe, nu-mccormick, ucsb-coe; rebuilt, loaded and deployed once from the Mac (3025696). Openalex rerun: 0 calls, matches unchanged.
+
+2026-11-14 [decision] User dropped open questions: uwb-stem/uwt names review, DB variable choice, first-load failure cause. Names stay as drafted.
+
+2026-12-17 [code] site/sitemap.xml and site/robots.txt, written by write_site_index with each map dated by its as_of (owner: sitemaps for multi-page apps, "12 yes")
+
+2026-12-20 [code] Merged claude/amazing-hypatia-8bmos9 (page_pubs 30 rebuilds of 14 Nov) into main; site/sitemap.xml lastmod regenerated for nu-mccormick and ucsb-coe (2026-11-14). No deploy.
+
+2026-12-20 [code] Introduction on site/index.html (what the maps are, who they are for, the map count, how to start, no sign-in) and a new site/about.html (what it is, who it is for, every map with its counts, how to use it with a worked example, privacy, limits, source), both written by write_site_index; about.html in the sitemap; map footers link to All maps and About (web/map.js, and the six built pages patched in place, not rebuilt). Owner: "All 16 apps should have a detailed about page and a shorter introduction on the main page".
+
+2026-12-20 [code] Review round 1: light-theme link colour #1f6bc4 (4.5:1 or better on the page background; it was 4.18:1); "one school, college or campus" (two maps are whole campuses) and "up to ten closest people" on the index and About page; tests for both.
+
 2026-11-23 [code] Dropped the netlify-cli and supabase devDependencies; `npx netlify` now runs the global Homebrew CLI (or fetches it where there is none)

@@ -28,8 +28,16 @@ Done (live at https://research-map.hintwise.org, all loaded into Supabase):
 - [x] `load` builds the pooler URI from `SUPABASE_DB_PASSWORD`.
 
 Remaining (none started):
-- [ ] User review of the uwb-stem and uwt names (Claude drafts of 7 Nov; never reviewed).
-- [ ] Page size: uw-coe 4.6 MB, nu-mccormick 3.9 MB (slow on phones).
+- [-] uwb-stem and uwt names: Claude drafts of 7 Nov, never reviewed; user dropped the review (2026-11-14).
+- [x] Page size: uw-coe 4.6 MB, nu-mccormick 3.9 MB (slow on phones). Measured 2026-11-14 (cloud):
+      publications (`pubs`) are 54% of the data and their search vectors (`sv`) 34%; both scale with
+      `page_pubs` (default 60, now ~45 per person on average). Estimated size at `page_pubs`
+      60/30/20/10 (raw MB, gzip MB): uw-coe 4.75/3.2/2.56/1.88 (2.03/1.34/1.05/0.73);
+      nu-mccormick 4.01/2.77/2.27/1.73 (1.67/1.12/0.89/0.64). Netlify serves compressed, so
+      real transfer is about the gzip figure. Search recall at lower caps NOT measured.
+      User chose 30 (2026-11-14): `page_pubs: 30` set in uw-coe, nu-mccormick, ucsb-coe configs.
+      Done 2026-11-14 (Mac, user-reported): rebuilt (uw-coe 3.2 MB, nu-mccormick 2.8 MB, ucsb-coe 2.1 MB),
+      loaded, one deploy; commit 3025696. The openalex rerun made 0 calls and changed no matches.
 - [ ] Unmatched: 18 uw-coe, 71 uwb (many artists, clinical teaching faculty). User: leave for now.
 - [ ] uw-coe main records missing for `jenq-neng-hwang`, `peter-mackenzie-helnwein` (noted 8 Nov, not rechecked).
 
@@ -43,7 +51,8 @@ Remaining (none started):
 
 ## 4. Next step
 
-`git fetch`, then ask the user which Remaining item to take (recommended: page size).
+Ask the user which Remaining item to take (all need the user or the Mac). Deploys cost
+Netlify credits: batch changes into one. `smoke.mjs` needs Playwright, absent on the Mac (cloud has it).
 
 ## 5. Decisions and why
 
@@ -60,6 +69,9 @@ Remaining (none started):
 - Model choices and search blend: see `BRIEFING.md`. No hand-written search test queries.
 
 ## 6. Tried and rejected
+
+- Page size: no approach rejected yet. Other levers seen: `search_dims` (already 64, int8), so
+  vectors are small per record; the lever is the record count.
 
 - Supabase CLI: rejects the token format; use the management API with curl.
 - Scheduled cloud OpenAlex runs: the key never reached cloud sessions; both disabled.
@@ -120,8 +132,5 @@ leave them alone).
 
 ## 11. Open questions
 
-1. Are the uwb-stem and uwt names right? (Claude drafts, unreviewed.)
-2. Page size: lower `page_pubs` for uw-coe and nu-mccormick, or another approach? Not decided.
-3. Keep both `SUPABASE_DB_URL` (Mac `.env`) and `SUPABASE_DB_PASSWORD`, or only one? User's call.
-4. Why the first `uwb-stem` load on 2026-11-14 failed with password authentication and
-   the retry with the same variable worked: I don't know.
+None. Dropped by the user 2026-11-14: names review of uwb-stem and uwt, keeping both DB
+variables, and the cause of the first failed load. Page size was answered and is deployed.
